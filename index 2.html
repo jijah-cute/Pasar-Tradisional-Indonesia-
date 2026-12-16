@@ -1,0 +1,2080 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Petualangan Pasar BIPA A1 - 3D Market Adventure</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1a2634;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* HUD OVERLAY */
+    #hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+      gap: 10px;
+    }
+
+    .hud-box {
+      background: rgba(20, 28, 38, 0.85);
+      backdrop-filter: blur(8px);
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      border-radius: 14px;
+      padding: 10px 14px;
+      color: #fff;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.3);
+      pointer-events: auto;
+    }
+
+    .hud-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #ffd166;
+      letter-spacing: 0.4px;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+    }
+
+    .hud-mission {
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.35;
+      max-width: 310px;
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .stat-pill {
+      background: rgba(255, 255, 255, 0.1);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-mini {
+      background: #06d6a0;
+      color: #0b2520;
+      border: none;
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #049c74;
+      transition: transform 0.1s;
+    }
+    .btn-mini:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #049c74;
+    }
+    .btn-mini.secondary {
+      background: #ffd166;
+      color: #3a2600;
+      box-shadow: 0 3px 0 #c99b2e;
+    }
+
+    /* SPEECH BUBBLE 3D TRACKER */
+    #speech-bubble-3d {
+      position: fixed;
+      transform: translate(-50%, -100%);
+      background: #ffffff;
+      color: #1d2733;
+      padding: 10px 14px;
+      border-radius: 16px;
+      font-size: 13px;
+      font-weight: 700;
+      max-width: 240px;
+      text-align: center;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.28);
+      border: 3px solid #ff9f1c;
+      pointer-events: none;
+      z-index: 12;
+      display: none;
+      line-height: 1.35;
+    }
+    #speech-bubble-3d::after {
+      content: '';
+      position: absolute;
+      bottom: -11px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-width: 10px 10px 0;
+      border-style: solid;
+      border-color: #ff9f1c transparent transparent transparent;
+    }
+    .bubble-name {
+      display: block;
+      font-size: 11px;
+      color: #e36414;
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
+
+    /* INTERACT PROMPT */
+    #interact-btn {
+      position: fixed;
+      bottom: 130px;
+      right: 26px;
+      background: linear-gradient(135deg, #ff9f1c, #ffbf69);
+      color: #2b1700;
+      border: 3px solid #fff;
+      border-radius: 50px;
+      padding: 14px 22px;
+      font-size: 16px;
+      font-weight: 900;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.35);
+      cursor: pointer;
+      z-index: 15;
+      display: none;
+      animation: pulseBtn 1.2s infinite;
+    }
+    @keyframes pulseBtn {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+
+    /* VIRTUAL JOYSTICK */
+    #joystick-zone {
+      position: fixed;
+      bottom: 24px;
+      left: 24px;
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.14);
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      z-index: 15;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(4px);
+    }
+    #joystick-knob {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #ffffff, #cbd5e1);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+      transform: translate(0px, 0px);
+      pointer-events: none;
+    }
+
+    #camera-hint {
+      position: fixed;
+      bottom: 18px;
+      right: 22px;
+      color: rgba(255,255,255,0.85);
+      background: rgba(0,0,0,0.45);
+      padding: 6px 12px;
+      border-radius: 10px;
+      font-size: 11px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    /* DIALOG MODAL */
+    #dialog-panel {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(94vw, 680px);
+      background: rgba(18, 25, 36, 0.94);
+      backdrop-filter: blur(12px);
+      border: 2px solid #ffd166;
+      border-radius: 20px;
+      padding: 18px 20px;
+      color: #fff;
+      z-index: 25;
+      box-shadow: 0 14px 36px rgba(0,0,0,0.55);
+      display: none;
+    }
+
+    .dialog-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.15);
+      padding-bottom: 8px;
+    }
+
+    .speaker-badge {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .speaker-avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      background: #ff9f1c;
+      color: #fff;
+      border: 2px solid #fff;
+    }
+
+    .speaker-info h3 {
+      font-size: 15px;
+      color: #ffd166;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .speaker-info span {
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    .sound-wave {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 14px;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .sound-wave.active {
+      opacity: 1;
+    }
+    .sound-wave i {
+      display: block;
+      width: 3px;
+      background: #06d6a0;
+      border-radius: 2px;
+      animation: waveAnim 0.5s infinite ease-in-out alternate;
+    }
+    .sound-wave i:nth-child(2) { animation-delay: 0.15s; }
+    .sound-wave i:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes waveAnim {
+      from { height: 4px; }
+      to { height: 14px; }
+    }
+
+    .dialog-prompt {
+      background: rgba(255, 255, 255, 0.08);
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 15px;
+      line-height: 1.45;
+      margin-bottom: 12px;
+      border-left: 4px solid #06d6a0;
+    }
+
+    .dialog-options {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .option-btn {
+      background: rgba(255, 255, 255, 0.1);
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      border-radius: 12px;
+      padding: 11px 14px;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .option-btn:hover:not(:disabled) {
+      background: rgba(255, 209, 102, 0.22);
+      border-color: #ffd166;
+    }
+
+    .option-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .option-btn.correct {
+      background: rgba(6, 214, 160, 0.28);
+      border-color: #06d6a0;
+    }
+
+    .option-btn.wrong {
+      background: rgba(239, 71, 111, 0.28);
+      border-color: #ef476f;
+    }
+
+    .option-letter {
+      background: #ffd166;
+      color: #1e293b;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+
+    /* START & VICTORY SCREENS */
+    .full-overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(25, 39, 56, 0.92), rgba(11, 17, 26, 0.97));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      color: #fff;
+      z-index: 40;
+    }
+
+    .card-box {
+      background: rgba(255, 255, 255, 0.08);
+      border: 2px solid rgba(255, 209, 102, 0.45);
+      border-radius: 24px;
+      padding: 26px 24px;
+      max-width: 520px;
+      width: 100%;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    }
+
+    .card-box h1 {
+      font-size: 26px;
+      color: #ffd166;
+      margin-bottom: 10px;
+    }
+
+    .card-box p {
+      font-size: 14px;
+      color: #e2e8f0;
+      line-height: 1.55;
+      margin-bottom: 16px;
+    }
+
+    .voice-preview-list {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 18px;
+      text-align: left;
+    }
+
+    .voice-chip {
+      background: rgba(0,0,0,0.3);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #fff;
+    }
+    .voice-chip:active {
+      background: rgba(255,209,102,0.25);
+    }
+
+    .primary-cta {
+      background: linear-gradient(135deg, #06d6a0, #118ab2);
+      color: #fff;
+      border: none;
+      border-radius: 14px;
+      padding: 14px 28px;
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #075975;
+      width: 100%;
+      transition: transform 0.1s;
+    }
+    .primary-cta:active {
+      transform: translateY(3px);
+      box-shadow: 0 3px 0 #075975;
+    }
+
+    #victory-screen {
+      display: none;
+      background: rgba(12, 20, 32, 0.72);
+      backdrop-filter: blur(4px);
+    }
+
+    .score-big {
+      font-size: 48px;
+      font-weight: 900;
+      color: #06d6a0;
+      margin: 8px 0;
+      text-shadow: 0 4px 14px rgba(6, 214, 160, 0.4);
+    }
+
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 35;
+    }
+
+    @media (max-width: 600px) {
+      .hud-mission { font-size: 12px; max-width: 185px; }
+      .stat-pill { font-size: 11px; padding: 5px 9px; }
+      #joystick-zone { width: 104px; height: 104px; bottom: 18px; left: 16px; }
+      #interact-btn { bottom: 125px; right: 16px; padding: 12px 18px; font-size: 14px; }
+      .voice-preview-list { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="game-canvas"></canvas>
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-box">
+      <div class="hud-title">🎯 Misi Pasar BIPA A1</div>
+      <div class="hud-mission" id="mission-text">Kunjungi Warung Nasi Goreng Bu Sari</div>
+    </div>
+    <div class="hud-stats">
+      <div class="stat-pill">⭐ Tantangan: <span id="hud-progress">0/10</span></div>
+      <div class="stat-pill">🏆 Skor: <span id="hud-score">0</span></div>
+      <button class="btn-mini secondary" id="btn-test-voice">🗣️ Uji Suara</button>
+      <button class="btn-mini" id="btn-audio-toggle">🔊 Pasar: ON</button>
+    </div>
+  </div>
+
+  <!-- 3D FLOATING SPEECH BUBBLE -->
+  <div id="speech-bubble-3d">
+    <span class="bubble-name" id="bubble-speaker-name">Bu Sari</span>
+    <span id="bubble-text">Halo, selamat pagi!</span>
+  </div>
+
+  <!-- INTERACT BUTTON -->
+  <button id="interact-btn">💬 Bicara dengan Penjual</button>
+
+  <!-- JOYSTICK & CAMERA HINT -->
+  <div id="joystick-zone">
+    <div id="joystick-knob"></div>
+  </div>
+  <div id="camera-hint">Geser layar kanan untuk putar kamera • WASD / Panah di PC</div>
+
+  <!-- DIALOG PANEL -->
+  <div id="dialog-panel">
+    <div class="dialog-header">
+      <div class="speaker-badge">
+        <div class="speaker-avatar" id="dialog-avatar">👩</div>
+        <div class="speaker-info">
+          <h3>
+            <span id="dialog-speaker-name">Ayu (Pembeli)</span>
+            <span class="sound-wave" id="dialog-wave"><i></i><i></i><i></i></span>
+          </h3>
+          <span id="dialog-stall-label">Warung Nasi Goreng Bu Sari</span>
+        </div>
+      </div>
+      <div style="font-size:12px; color:#ffd166; font-weight:700;" id="dialog-step-badge">Tantangan 1/10</div>
+    </div>
+    <div class="dialog-prompt" id="dialog-context">
+      Situasi: Kamu baru sampai di Warung Nasi Goreng Bu Sari. Sapa Bu Sari dengan sopan!
+    </div>
+    <div class="dialog-options" id="dialog-options"></div>
+  </div>
+
+  <!-- START SCREEN -->
+  <div class="full-overlay" id="start-screen">
+    <div class="card-box">
+      <h1>🏪 Petualangan Pasar BIPA A1</h1>
+      <p>
+        Jelajahi pasar tradisional Indonesia 3D bersama <strong>Ayu</strong>! Kunjungi 3 warung utama, pilih dialog Bahasa Indonesia yang tepat terlebih dahulu, lalu dengarkan respons asli para penjual.
+      </p>
+      <div class="voice-preview-list">
+        <button class="voice-chip" type="button" onclick="previewCharacterVoice('Ayu')">
+          <span>👧 <strong>Ayu</strong> (Pembeli)</span><span>🔊</span>
+        </button>
+        <button class="voice-chip" type="button" onclick="previewCharacterVoice('Bu Sari')">
+          <span>🍳 <strong>Bu Sari</strong> (Nasi Goreng)</span><span>🔊</span>
+        </button>
+        <button class="voice-chip" type="button" onclick="previewCharacterVoice('Mbak Rina')">
+          <span>👗 <strong>Mbak Rina</strong> (Warung Baju)</span><span>🔊</span>
+        </button>
+        <button class="voice-chip" type="button" onclick="previewCharacterVoice('Bu Tini')">
+          <span>🍊 <strong>Bu Tini</strong> (Es Jeruk)</span><span>🔊</span>
+        </button>
+      </div>
+      <button class="primary-cta" id="start-btn">Mulai Belanja di Pasar ▶</button>
+    </div>
+  </div>
+
+  <!-- VICTORY SCREEN -->
+  <div class="full-overlay" id="victory-screen">
+    <div class="card-box">
+      <h1>🎉 Selamat! Misi Selesai!</h1>
+      <p>Kamu berhasil menyelesaikan seluruh 10 percakapan BIPA A1 di pasar tradisional Indonesia!</p>
+      <div class="score-big"><span id="final-score">100</span> / 100</div>
+      <p id="victory-feedback" style="color:#ffd166; font-weight:700;">Luar biasa! Bahasa Indonesiamu sangat lancar!</p>
+      <button class="primary-cta" id="restart-btn">🔄 Main Lagi</button>
+    </div>
+  </div>
+
+  <!-- THREE.JS CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <script>
+    // =========================================================
+    // 1. SISTEM SUARA KARAKTER (TTS BAHASA INDONESIA) & AMBIENCE
+    // =========================================================
+    const VOICE_PROFILES = {
+      'Ayu': {
+        pitch: 1.24,
+        rate: 1.05,
+        sample: 'Halo! Saya Ayu, saya mau belanja di pasar.',
+        avatar: '👧',
+        color: '#ff4d6d'
+      },
+      'Bu Sari': {
+        pitch: 1.12,
+        rate: 0.96,
+        sample: 'Selamat pagi! Mari silakan, nasi gorengnya masih hangat!',
+        avatar: '🍳',
+        color: '#f77f00'
+      },
+      'Mbak Rina': {
+        pitch: 1.30,
+        rate: 1.03,
+        sample: 'Halo Kak! Baju batiknya bagus-bagus, silakan dipilih.',
+        avatar: '👗',
+        color: '#9b5de5'
+      },
+      'Bu Tini': {
+        pitch: 0.94,
+        rate: 0.90,
+        sample: 'Mari Nak, es jeruk perasnya segar sekali.',
+        avatar: '🍊',
+        color: '#00bbf9'
+      }
+    };
+
+    let availableVoices = [];
+    function loadVoices() {
+      if ('speechSynthesis' in window) {
+        availableVoices = window.speechSynthesis.getVoices();
+      }
+    }
+    loadVoices();
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+
+    function pickIndonesianVoice(characterName) {
+      if (!availableVoices.length) loadVoices();
+      const idVoices = availableVoices.filter(v =>
+        v.lang && (v.lang.toLowerCase().includes('id') || v.name.toLowerCase().includes('indonesia'))
+      );
+      if (idVoices.length === 0) return null;
+      // Variasikan voice jika perangkat memiliki lebih dari satu suara id-ID
+      const indexMap = { 'Ayu': 0, 'Bu Sari': 1, 'Mbak Rina': 2, 'Bu Tini': 3 };
+      const idx = (indexMap[characterName] || 0) % idVoices.length;
+      return idVoices[idx];
+    }
+
+    let activeSpeakerModel = null;
+    let isSpeakingNow = false;
+
+    function speakText(characterName, text, onEndCallback) {
+      const profile = VOICE_PROFILES[characterName] || VOICE_PROFILES['Ayu'];
+      isSpeakingNow = true;
+      setActiveSpeakerVisual(characterName, text, true);
+
+      if (!('speechSynthesis' in window)) {
+        setTimeout(() => {
+          isSpeakingNow = false;
+          setActiveSpeakerVisual(characterName, text, false);
+          if (onEndCallback) onEndCallback();
+        }, 1800);
+        return;
+      }
+
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'id-ID';
+      const chosenVoice = pickIndonesianVoice(characterName);
+      if (chosenVoice) utter.voice = chosenVoice;
+      utter.pitch = profile.pitch;
+      utter.rate = profile.rate;
+      utter.volume = 1.0;
+
+      let finished = false;
+      const done = () => {
+        if (finished) return;
+        finished = true;
+        isSpeakingNow = false;
+        setActiveSpeakerVisual(characterName, text, false);
+        if (onEndCallback) onEndCallback();
+      };
+
+      utter.onend = done;
+      utter.onerror = done;
+
+      window.speechSynthesis.speak(utter);
+      // Fallback timer jika browser mobile menahan event onend
+      const fallbackMs = Math.max(1800, text.length * 75);
+      setTimeout(done, fallbackMs);
+    }
+
+    function previewCharacterVoice(name) {
+      const prof = VOICE_PROFILES[name];
+      if (prof) speakText(name, prof.sample);
+    }
+
+    // Audio Suasana Pasar & Musik Kemenangan (Web Audio API)
+    let audioCtx = null;
+    let marketAudioOn = true;
+    let ambienceInterval = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      startMarketAmbience();
+    }
+
+    function startMarketAmbience() {
+      if (ambienceInterval) clearInterval(ambienceInterval);
+      ambienceInterval = setInterval(() => {
+        if (!marketAudioOn || !audioCtx || audioCtx.state !== 'running') return;
+        // Simulasi dengung ramah pasar & denting alat masak ringan
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const freqs = [220, 261.6, 293.6, 329.6, 392.0];
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freqs[Math.floor(Math.random() * freqs.length)], now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.018, now + 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.48);
+      }, 1700);
+    }
+
+    function playVictoryMusic() {
+      if (!audioCtx) initAudio();
+      const notes = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+      notes.forEach((freq, idx) => {
+        const now = audioCtx.currentTime + idx * 0.16;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.14, now + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.38);
+      });
+    }
+
+    document.getElementById('btn-audio-toggle').addEventListener('click', () => {
+      marketAudioOn = !marketAudioOn;
+      document.getElementById('btn-audio-toggle').textContent = marketAudioOn ? '🔊 Pasar: ON' : '🔇 Pasar: OFF';
+    });
+
+    document.getElementById('btn-test-voice').addEventListener('click', () => {
+      initAudio();
+      speakText('Bu Sari', 'Halo! Suara penjual di pasar sudah aktif dan siap digunakan.');
+    });
+
+    // =========================================================
+    // 2. DATA 10 TANTANGAN PERCAKAPAN BIPA A1 (3 WARUNG)
+    // =========================================================
+    const CHALLENGES = [
+      // WARUNG 1: WARUNG NASI GORENG BU SARI (4 Tantangan)
+      {
+        stallId: 'nasgor',
+        stallName: 'Warung Nasi Goreng Bu Sari',
+        vendorName: 'Bu Sari',
+        context: '1/10 • Kamu sampai di Warung Nasi Goreng Bu Sari. Sapa penjual dengan ramah!',
+        options: [
+          { text: 'Selamat pagi, Bu Sari! Apa kabar?', correct: true, reply: 'Selamat pagi, Nak Ayu! Kabar baik. Mau pesan nasi goreng apa hari ini?' },
+          { text: 'Selamat malam, tidur di mana?', correct: false, reply: 'Lho, ini masih pagi lho! Coba sapa Bu Sari dengan selamat pagi ya.' },
+          { text: 'Berapa umur kucing saya?', correct: false, reply: 'Hehe, Ibu jualan nasi goreng, bukan dokter hewan. Ayo pilih sapaan yang tepat!' }
+        ]
+      },
+      {
+        stallId: 'nasgor',
+        stallName: 'Warung Nasi Goreng Bu Sari',
+        vendorName: 'Bu Sari',
+        context: '2/10 • Bu Sari bertanya pesananmu. Pesan satu porsi nasi goreng!',
+        options: [
+          { text: 'Saya mau pesan satu porsi nasi goreng, Bu.', correct: true, reply: 'Siap! Satu porsi nasi goreng spesial. Mau pedas atau tidak pedas?' },
+          { text: 'Saya mau beli sepatu bola warna biru.', correct: false, reply: 'Di sini warung makan, bukan toko sepatu. Ayo pesan nasi gorengnya!' },
+          { text: 'Nasi gorengnya tidak usah dimasak.', correct: false, reply: 'Wah, kalau mentah nanti sakit perut. Pilih kalimat memesan makanan yang benar ya!' }
+        ]
+      },
+      {
+        stallId: 'nasgor',
+        stallName: 'Warung Nasi Goreng Bu Sari',
+        vendorName: 'Bu Sari',
+        context: '3/10 • Bu Sari bertanya tingkat kepedasan. Jawab bahwa kamu tidak suka pedas!',
+        options: [
+          { text: 'Tidak pedas ya, Bu. Saya tidak suka cabai.', correct: true, reply: 'Baik, tidak pedas ya. Sebentar Ibu masakkan yang enak!' },
+          { text: 'Tambah cabai seratus buah, Bu.', correct: false, reply: 'Waduh, itu terlalu pedas! Tadi kamu ingin yang tidak pedas.' },
+          { text: 'Saya suka minum air laut.', correct: false, reply: 'Jangan minum air laut ya! Jawab tentang rasa pedas nasi gorengmu.' }
+        ]
+      },
+      {
+        stallId: 'nasgor',
+        stallName: 'Warung Nasi Goreng Bu Sari',
+        vendorName: 'Bu Sari',
+        context: '4/10 • Nasi goreng sudah matang. Tanyakan harganya kepada Bu Sari!',
+        options: [
+          { text: 'Terima kasih, Bu. Berapa harga semuanya?', correct: true, reply: 'Harganya lima belas ribu rupiah, Nak. Terima kasih sudah membeli!' },
+          { text: 'Jam berapa kereta api berangkat?', correct: false, reply: 'Ini pasar tradisional, bukan stasiun kereta. Tanyakan harga makanannya ya!' },
+          { text: 'Siapa nama presiden pertama?', correct: false, reply: 'Pertanyaan sejarah itu bagus, tapi sekarang tanyakan harga nasi gorengnya dulu.' }
+        ]
+      },
+
+      // WARUNG 2: WARUNG BAJU MBAK RINA (3 Tantangan)
+      {
+        stallId: 'baju',
+        stallName: 'Warung Baju & Batik Mbak Rina',
+        vendorName: 'Mbak Rina',
+        context: '5/10 • Kamu tiba di Warung Baju Mbak Rina. Sampaikan bahwa kamu mencari baju batik!',
+        options: [
+          { text: 'Permisi, Mbak Rina. Saya mau mencari baju batik.', correct: true, reply: 'Halo Kak Ayu! Silakan, di sini banyak baju batik bagus. Kakak suka warna apa?' },
+          { text: 'Permisi, ada jual es batu dan ikan lele?', correct: false, reply: 'Hehe, di sini toko baju lho Kak, bukan pasar ikan!' },
+          { text: 'Saya mau potong rambut pendek.', correct: false, reply: 'Ini kios pakaian, bukan salon ya Kak. Ayo bilang kamu mencari baju batik!' }
+        ]
+      },
+      {
+        stallId: 'baju',
+        stallName: 'Warung Baju & Batik Mbak Rina',
+        vendorName: 'Mbak Rina',
+        context: '6/10 • Mbak Rina menanyakan warna dan ukuran bajumu. Pilih jawaban yang sesuai!',
+        options: [
+          { text: 'Saya suka warna merah, ukuran M ya, Mbak.', correct: true, reply: 'Ini batik merah ukuran M, bahannya adem sekali. Harganya lima puluh ribu rupiah.' },
+          { text: 'Ukuran rumah saya dua lantai.', correct: false, reply: 'Bukan ukuran rumah Kak, tapi ukuran baju seperti S, M, atau L!' },
+          { text: 'Warna kemarin hari Selasa.', correct: false, reply: 'Selasa itu nama hari, bukan nama warna. Pilih warna merah ukuran M ya!' }
+        ]
+      },
+      {
+        stallId: 'baju',
+        stallName: 'Warung Baju & Batik Mbak Rina',
+        vendorName: 'Mbak Rina',
+        context: '7/10 • Harganya Rp 50.000. Coba tawar sedikit dengan sopan!',
+        options: [
+          { text: 'Boleh kurang sedikit, Mbak? Empat puluh lima ribu ya?', correct: true, reply: 'Boleh deh buat Kak Ayu, empat puluh lima ribu rupiah. Terima kasih banyak!' },
+          { text: 'Saya tidak mau bayar sama sekali!', correct: false, reply: 'Wah tidak boleh gratis dong Kak, menawar harus tetap sopan.' },
+          { text: 'Saya bayar pakai daun pisang saja.', correct: false, reply: 'Daun pisang tidak bisa dipakai belanja! Tawar dengan harga rupiah yang sopan.' }
+        ]
+      },
+
+      // WARUNG 3: WARUNG MINUMAN ES JERUK BU TINI (3 Tantangan)
+      {
+        stallId: 'minuman',
+        stallName: 'Warung Minuman Es Jeruk Bu Tini',
+        vendorName: 'Bu Tini',
+        context: '8/10 • Kamu haus setelah berkeliling pasar. Sapa Bu Tini dan pesan minuman!',
+        options: [
+          { text: 'Permisi, Bu Tini. Saya haus, mau beli es jeruk.', correct: true, reply: 'Mari Nak Ayu, silakan duduk. Es jeruk perasnya segar sekali!' },
+          { text: 'Saya lapar, mau makan lemari kayu.', correct: false, reply: 'Lemari kayu tidak bisa dimakan Nak! Bilang kamu haus dan mau es jeruk.' },
+          { text: 'Selamat tidur, Bu Tini.', correct: false, reply: 'Ibu masih buka warung, belum tidur. Sapa dan pesan es jeruk ya!' }
+        ]
+      },
+      {
+        stallId: 'minuman',
+        stallName: 'Warung Minuman Es Jeruk Bu Tini',
+        vendorName: 'Bu Tini',
+        context: '9/10 • Bu Tini bertanya jumlah gelas dan es batunya. Jawab dengan jelas!',
+        options: [
+          { text: 'Satu gelas saja, Bu. Pakai es batu sedikit.', correct: true, reply: 'Baik, satu gelas es jeruk dengan sedikit es batu. Ini silakan diminum!' },
+          { text: 'Seribu ember penuh batu kali.', correct: false, reply: 'Kebanyakan itu Nak! Pesan satu gelas dengan sedikit es batu saja.' },
+          { text: 'Es jeruknya rasa sup ayam.', correct: false, reply: 'Es jeruk rasanya manis asam segar, bukan rasa sup ayam!' }
+        ]
+      },
+      {
+        stallId: 'minuman',
+        stallName: 'Warung Minuman Es Jeruk Bu Tini',
+        vendorName: 'Bu Tini',
+        context: '10/10 • Es jeruknya sangat segar! Ucapkan terima kasih dan pamit kepada Bu Tini!',
+        options: [
+          { text: 'Es jeruknya segar sekali! Terima kasih, Bu Tini. Permisi!', correct: true, reply: 'Sama-sama, Nak Ayu! Hati-hati di jalan ya, sering-sering mampir ke pasar!' },
+          { text: 'Minumannya pahit seperti obat nyamuk.', correct: false, reply: 'Lho, jeruknya manis segar kok. Ucapkan terima kasih dengan ramah ya!' },
+          { text: 'Saya mau tinggal di dalam kulkas.', correct: false, reply: 'Dingin sekali di kulkas! Ucapkan terima kasih dan pamit pulang dengan sopan.' }
+        ]
+      }
+    ];
+
+    // =========================================================
+    // 3. GAME STATE
+    // =========================================================
+    let currentChallengeIdx = 0;
+    let score = 0;
+    let attemptsOnCurrent = 0;
+    let inDialog = false;
+    let gameCompleted = false;
+    let gameStarted = false;
+
+    const STALL_ORDER = [
+      { id: 'nasgor', label: 'Kunjungi Warung Nasi Goreng Bu Sari (Depan Kiri)' },
+      { id: 'baju', label: 'Kunjungi Warung Baju & Batik Mbak Rina (Tengah Kanan)' },
+      { id: 'minuman', label: 'Kunjungi Warung Minuman Es Jeruk Bu Tini (Ujung Lorong)' }
+    ];
+
+    function updateHUD() {
+      document.getElementById('hud-progress').textContent = `${currentChallengeIdx}/10`;
+      document.getElementById('hud-score').textContent = score;
+      if (currentChallengeIdx < CHALLENGES.length) {
+        const ch = CHALLENGES[currentChallengeIdx];
+        document.getElementById('mission-text').textContent =
+          `Tantangan ${currentChallengeIdx + 1}: Bicara dengan ${ch.vendorName} di ${ch.stallName}`;
+      } else {
+        document.getElementById('mission-text').textContent = 'Semua misi selesai! Selamat!';
+      }
+    }
+
+    // =========================================================
+    // 4. THREE.JS 3D SCENE SETUP (STYLIZED REALISTIC INDONESIAN MARKET)
+    // =========================================================
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x8ecae6);
+    scene.fog = new THREE.FogExp2(0x8ecae6, 0.012);
+
+    const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 150);
+
+    // Pencahayaan Alami Matahari Pasar
+    const hemiLight = new THREE.HemisphereLight(0xfff8e7, 0x5c5346, 0.72);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfff1d0, 1.25);
+    dirLight.position.set(18, 28, 16);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    dirLight.shadow.camera.near = 2;
+    dirLight.shadow.camera.far = 75;
+    const d = 28;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    dirLight.shadow.bias = -0.0005;
+    scene.add(dirLight);
+
+    // Tekstur Prosedural (Lantai Semen, Atap Seng, Kayu, Batik)
+    function createCementTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#8d9296';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 3500; i++) {
+        const v = 125 + Math.floor(Math.random() * 40);
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+      }
+      ctx.strokeStyle = 'rgba(60,60,60,0.28)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(2, 2, 252, 252);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(18, 24);
+      return tex;
+    }
+
+    function createCorrugatedZincTexture(tint = '#9aa5b1') {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = tint;
+      ctx.fillRect(0, 0, 128, 128);
+      for (let x = 0; x < 128; x += 16) {
+        const grad = ctx.createLinearGradient(x, 0, x + 16, 0);
+        grad.addColorStop(0, 'rgba(255,255,255,0.28)');
+        grad.addColorStop(0.5, 'rgba(0,0,0,0.22)');
+        grad.addColorStop(1, 'rgba(255,255,255,0.28)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(x, 0, 16, 128);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(4, 2);
+      return tex;
+    }
+
+    function createWoodTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#8b5a2b';
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.fillStyle = '#6f4518';
+      for (let y = 0; y < 128; y += 16) {
+        ctx.fillRect(0, y, 128, 2);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createSignTexture(title, subtitle, bgColor) {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 160;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = bgColor;
+      ctx.fillRect(0, 0, 512, 160);
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(8, 8, 496, 144);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 34px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(title, 256, 68);
+      ctx.fillStyle = '#ffd166';
+      ctx.font = 'bold 24px sans-serif';
+      ctx.fillText(subtitle, 256, 118);
+      return new THREE.CanvasTexture(c);
+    }
+
+    const cementTex = createCementTexture();
+    const zincTex = createCorrugatedZincTexture();
+    const woodTex = createWoodTexture();
+
+    // Lantai Semen Pasar & Area Luar
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(46, 62),
+      new THREE.MeshStandardMaterial({ map: cementTex, roughness: 0.9 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // Atap Pasar Utama Tinggi (Seng & Rangka Kayu)
+    const mainRoofGroup = new THREE.Group();
+    const mainRoofMat = new THREE.MeshStandardMaterial({
+      map: createCorrugatedZincTexture('#7b8794'),
+      roughness: 0.55,
+      metalness: 0.35,
+      side: THREE.DoubleSide
+    });
+    const roofLeft = new THREE.Mesh(new THREE.PlaneGeometry(14, 48), mainRoofMat);
+    roofLeft.position.set(-6.5, 7.6, -4);
+    roofLeft.rotation.set(0, 0, 0.22);
+    roofLeft.rotation.x = Math.PI / 2;
+    roofLeft.rotation.y = 0.22;
+    roofLeft.castShadow = true;
+    mainRoofGroup.add(roofLeft);
+
+    const roofRight = new THREE.Mesh(new THREE.PlaneGeometry(14, 48), mainRoofMat);
+    roofRight.position.set(6.5, 7.6, -4);
+    roofRight.rotation.x = Math.PI / 2;
+    roofRight.rotation.y = -0.22;
+    roofRight.castShadow = true;
+    mainRoofGroup.add(roofRight);
+    scene.add(mainRoofGroup);
+
+    // Tiang-tiang Penyangga Pasar
+    const pillarMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.8 });
+    [-11, 11].forEach(px => {
+      for (let pz = -24; pz <= 16; pz += 10) {
+        const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.45, 7.2, 0.45), pillarMat);
+        pillar.position.set(px, 3.6, pz);
+        pillar.castShadow = true;
+        pillar.receiveShadow = true;
+        scene.add(pillar);
+      }
+    });
+
+    // =========================================================
+    // 5. PEMBUAT KARAKTER 3D BERGAYA ROBLOX + ANIMASI MULUT & EKSPRESI
+    // =========================================================
+    function createStylizedCharacter(opts) {
+      const group = new THREE.Group();
+
+      const skinMat = new THREE.MeshStandardMaterial({ color: opts.skinColor || 0xf1c27d, roughness: 0.55 });
+      const shirtMat = new THREE.MeshStandardMaterial({ color: opts.shirtColor || 0xff595e, roughness: 0.65 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: opts.pantsColor || 0x2b2d42, roughness: 0.75 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: opts.hairColor || 0x1f1916, roughness: 0.7 });
+
+      // Kaki Kiri & Kanan
+      const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.9, 0.36), pantsMat);
+      leftLeg.position.set(-0.22, 0.45, 0);
+      leftLeg.castShadow = true;
+      group.add(leftLeg);
+
+      const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.9, 0.36), pantsMat);
+      rightLeg.position.set(0.22, 0.45, 0);
+      rightLeg.castShadow = true;
+      group.add(rightLeg);
+
+      // Badan (Torso)
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.86, 1.0, 0.48), shirtMat);
+      torso.position.set(0, 1.4, 0);
+      torso.castShadow = true;
+      group.add(torso);
+
+      // Celemek Penjual (Jika Penjual)
+      if (opts.hasApron) {
+        const apronMat = new THREE.MeshStandardMaterial({ color: opts.apronColor || 0xf8f9fa, roughness: 0.6 });
+        const apron = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.92, 0.06), apronMat);
+        apron.position.set(0, 1.32, 0.26);
+        apron.castShadow = true;
+        group.add(apron);
+      }
+
+      // Lengan Kiri & Kanan (Pivot di Bahu)
+      const leftArmPivot = new THREE.Group();
+      leftArmPivot.position.set(-0.62, 1.82, 0);
+      const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.88, 0.3), skinMat);
+      leftArm.position.set(0, -0.36, 0);
+      leftArm.castShadow = true;
+      leftArmPivot.add(leftArm);
+      group.add(leftArmPivot);
+
+      const rightArmPivot = new THREE.Group();
+      rightArmPivot.position.set(0.62, 1.82, 0);
+      const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.88, 0.3), skinMat);
+      rightArm.position.set(0, -0.36, 0);
+      rightArm.castShadow = true;
+      rightArmPivot.add(rightArm);
+      group.add(rightArmPivot);
+
+      // Kepala & Wajah
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 2.32, 0);
+
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.78, 0.78), skinMat);
+      head.castShadow = true;
+      headGroup.add(head);
+
+      // Rambut / Kerudung / Sanggul
+      const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.28, 0.84), hairMat);
+      hairTop.position.set(0, 0.34, 0);
+      headGroup.add(hairTop);
+
+      const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.76, 0.24), hairMat);
+      hairBack.position.set(0, 0.04, -0.34);
+      headGroup.add(hairBack);
+
+      if (opts.hasBun) {
+        const bun = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), hairMat);
+        bun.position.set(0, 0.22, -0.48);
+        headGroup.add(bun);
+      } else {
+        // Pita rambut untuk pembeli muda
+        const ribbon = new THREE.Mesh(
+          new THREE.BoxGeometry(0.32, 0.14, 0.14),
+          new THREE.MeshStandardMaterial({ color: 0xffd166 })
+        );
+        ribbon.position.set(0.26, 0.44, 0.15);
+        headGroup.add(ribbon);
+      }
+
+      // Mata
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
+      const leftEye = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.13, 0.05), eyeMat);
+      leftEye.position.set(-0.18, 0.06, 0.39);
+      headGroup.add(leftEye);
+
+      const rightEye = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.13, 0.05), eyeMat);
+      rightEye.position.set(0.18, 0.06, 0.39);
+      headGroup.add(rightEye);
+
+      // Pipi Merona
+      const blushMat = new THREE.MeshBasicMaterial({ color: 0xff8fa3 });
+      const leftBlush = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.06, 0.03), blushMat);
+      leftBlush.position.set(-0.24, -0.06, 0.39);
+      headGroup.add(leftBlush);
+
+      const rightBlush = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.06, 0.03), blushMat);
+      rightBlush.position.set(0.24, -0.06, 0.39);
+      headGroup.add(rightBlush);
+
+      // Mulut (Dapat beranimasi membuka-menutup saat berbicara)
+      const mouthMat = new THREE.MeshBasicMaterial({ color: 0x9b2226 });
+      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.07, 0.05), mouthMat);
+      mouth.position.set(0, -0.17, 0.39);
+      headGroup.add(mouth);
+
+      group.add(headGroup);
+
+      return {
+        group,
+        leftLeg,
+        rightLeg,
+        leftArmPivot,
+        rightArmPivot,
+        headGroup,
+        leftEye,
+        rightEye,
+        mouth,
+        isSpeaking: false,
+        blinkTimer: Math.random() * 4
+      };
+    }
+
+    // Karakter Utama: Ayu (Perempuan Muda Pembeli)
+    const playerChar = createStylizedCharacter({
+      skinColor: 0xf4c794,
+      shirtColor: 0xff4d6d,
+      pantsColor: 0x1d3557,
+      hasApron: false,
+      hasBun: false
+    });
+    playerChar.group.position.set(0, 0, 12);
+    scene.add(playerChar.group);
+
+    // =========================================================
+    // 6. MEMBANGUN KIOS & WARUNG PASAR TRADISIONAL
+    // =========================================================
+    const colliders = []; // { minX, maxX, minZ, maxZ }
+    const vendorEntities = {}; // { nasgor, baju, minuman }
+
+    function addBoxCollider(x, z, w, d) {
+      colliders.push({
+        minX: x - w / 2 - 0.45,
+        maxX: x + w / 2 + 0.45,
+        minZ: z - d / 2 - 0.45,
+        maxZ: z + d / 2 + 0.45
+      });
+    }
+
+    function createMarketStall(config) {
+      const stall = new THREE.Group();
+      stall.position.set(config.x, 0, config.z);
+      stall.rotation.y = config.rotY || 0;
+
+      // Meja Kayu Jualan
+      const table = new THREE.Mesh(
+        new THREE.BoxGeometry(4.4, 1.05, 1.6),
+        new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.75 })
+      );
+      table.position.set(0, 0.525, 0);
+      table.castShadow = true;
+      table.receiveShadow = true;
+      stall.add(table);
+
+      // Tiang Kios & Atap Seng Miring
+      const postPositions = [[-2.0, -0.7], [2.0, -0.7], [-2.0, 0.7], [2.0, 0.7]];
+      postPositions.forEach(([px, pz]) => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 3.2, 0.16), pillarMat);
+        post.position.set(px, 1.6, pz);
+        post.castShadow = true;
+        stall.add(post);
+      });
+
+      const awning = new THREE.Mesh(
+        new THREE.BoxGeometry(4.8, 0.1, 2.4),
+        new THREE.MeshStandardMaterial({ map: zincTex, color: config.roofColor || 0xdbeafe, roughness: 0.5 })
+      );
+      awning.position.set(0, 3.25, 0.15);
+      awning.rotation.x = 0.18;
+      awning.castShadow = true;
+      stall.add(awning);
+
+      // Papan Nama Warung
+      const signTex = createSignTexture(config.title, config.subtitle, config.signBg);
+      const signBoard = new THREE.Mesh(
+        new THREE.BoxGeometry(3.8, 0.95, 0.12),
+        new THREE.MeshStandardMaterial({ map: signTex })
+      );
+      signBoard.position.set(0, 2.75, 0.95);
+      stall.add(signBoard);
+
+      // Barang Dagangan Spesifik di Atas Meja
+      if (config.type === 'nasgor') {
+        // Wajan besar, kompor, piring nasi goreng, kerupuk
+        const stove = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.35, 0.9), new THREE.MeshStandardMaterial({ color: 0x333333 }));
+        stove.position.set(-1.1, 1.22, 0);
+        stall.add(stove);
+
+        const wok = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.7 }));
+        wok.position.set(-1.1, 1.65, 0);
+        stall.add(wok);
+
+        for (let i = 0; i < 3; i++) {
+          const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.08, 16), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+          plate.position.set(0.2 + i * 0.75, 1.09, 0.2);
+          stall.add(plate);
+
+          const rice = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 8), new THREE.MeshStandardMaterial({ color: 0xd97706 }));
+          rice.scale.set(1, 0.45, 1);
+          rice.position.set(0.2 + i * 0.75, 1.15, 0.2);
+          stall.add(rice);
+        }
+      } else if (config.type === 'baju') {
+        // Tumpukan kain batik warna-warni & gantungan baju
+        const colors = [0xe63946, 0x457b9d, 0xf4a261, 0x2a9d8f, 0x9b5de5];
+        for (let i = 0; i < 5; i++) {
+          const stack = new THREE.Mesh(
+            new THREE.BoxGeometry(0.68, 0.35, 0.8),
+            new THREE.MeshStandardMaterial({ color: colors[i] })
+          );
+          stack.position.set(-1.4 + i * 0.72, 1.22, 0.1);
+          stall.add(stack);
+        }
+        // Gantungan baju di atas
+        const rack = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 3.6), new THREE.MeshStandardMaterial({ color: 0xcccccc }));
+        rack.rotation.z = Math.PI / 2;
+        rack.position.set(0, 2.2, 0.4);
+        stall.add(rack);
+        for (let i = 0; i < 4; i++) {
+          const shirtHang = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.65, 0.08), new THREE.MeshStandardMaterial({ color: colors[i] }));
+          shirtHang.position.set(-1.2 + i * 0.8, 1.85, 0.4);
+          stall.add(shirtHang);
+        }
+      } else if (config.type === 'minuman') {
+        // Toples kaca es jeruk besar, tumpukan jeruk segar, gelas plastik
+        const jar = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.45, 0.45, 0.9, 18),
+          new THREE.MeshStandardMaterial({ color: 0xff9f1c, transparent: true, opacity: 0.85 })
+        );
+        jar.position.set(-1.1, 1.5, 0.1);
+        stall.add(jar);
+
+        // Tumpukan buah jeruk
+        const orangeMat = new THREE.MeshStandardMaterial({ color: 0xf77f00, roughness: 0.4 });
+        for (let ox = -0.2; ox <= 0.6; ox += 0.25) {
+          for (let oz = -0.2; oz <= 0.3; oz += 0.25) {
+            const orange = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 10), orangeMat);
+            orange.position.set(ox, 1.16, oz);
+            stall.add(orange);
+          }
+        }
+        // Gelas-gelas es jeruk
+        for (let g = 0; g < 3; g++) {
+          const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.34, 12), new THREE.MeshStandardMaterial({ color: 0xffbf69 }));
+          cup.position.set(1.1 + g * 0.4, 1.22, 0.2);
+          stall.add(cup);
+        }
+      } else if (config.type === 'sayur') {
+        // Keranjang belanja & sayuran hijau/tomat/wortel
+        const vegColors = [0x2b9348, 0xd62828, 0xf77f00, 0x80b918];
+        for (let b = 0; b < 4; b++) {
+          const basket = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.46, 0.34, 0.36, 12),
+            new THREE.MeshStandardMaterial({ color: 0xb08968 })
+          );
+          basket.position.set(-1.45 + b * 0.96, 1.22, 0.1);
+          stall.add(basket);
+
+          const veg = new THREE.Mesh(
+            new THREE.SphereGeometry(0.38, 10, 8),
+            new THREE.MeshStandardMaterial({ color: vegColors[b] })
+          );
+          veg.scale.set(1, 0.55, 1);
+          veg.position.set(-1.45 + b * 0.96, 1.38, 0.1);
+          stall.add(veg);
+        }
+        // Timbangan pasar tradisional
+        const scaleBase = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.32, 0.36), new THREE.MeshStandardMaterial({ color: 0x1d3557 }));
+        scaleBase.position.set(1.75, 1.2, -0.35);
+        stall.add(scaleBase);
+        const scaleBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.2, 0.12, 12), new THREE.MeshStandardMaterial({ color: 0xd9d9d9, metalness: 0.6 }));
+        scaleBowl.position.set(1.75, 1.42, -0.35);
+        stall.add(scaleBowl);
+      } else if (config.type === 'rendang') {
+        // Panci rendang besar & keranjang bumbu
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.5, 0.55, 16), new THREE.MeshStandardMaterial({ color: 0xadb5bd, metalness: 0.6 }));
+        pot.position.set(-0.9, 1.32, 0);
+        stall.add(pot);
+        const rendangTop = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.06, 16), new THREE.MeshStandardMaterial({ color: 0x582f0e }));
+        rendangTop.position.set(-0.9, 1.58, 0);
+        stall.add(rendangTop);
+      }
+
+      scene.add(stall);
+
+      // Collider meja
+      const isRotatedSide = Math.abs(Math.sin(config.rotY || 0)) > 0.5;
+      addBoxCollider(config.x, config.z, isRotatedSide ? 1.8 : 4.5, isRotatedSide ? 4.5 : 1.8);
+
+      // Penjual di belakang meja
+      const vendor = createStylizedCharacter({
+        skinColor: config.vendorSkin || 0xe0ac69,
+        shirtColor: config.vendorShirt || 0x2a9d8f,
+        pantsColor: 0x264653,
+        hasApron: true,
+        apronColor: config.apronColor || 0xf8f9fa,
+        hasBun: true
+      });
+
+      const offsetBack = new THREE.Vector3(0, 0, -1.35).applyAxisAngle(new THREE.Vector3(0, 1, 0), config.rotY || 0);
+      vendor.group.position.set(config.x + offsetBack.x, 0, config.z + offsetBack.z);
+      vendor.group.rotation.y = config.rotY || 0;
+      scene.add(vendor.group);
+
+      // Titik interaksi di depan meja
+      const interactOffset = new THREE.Vector3(0, 0, 1.9).applyAxisAngle(new THREE.Vector3(0, 1, 0), config.rotY || 0);
+
+      if (config.missionId) {
+        // Cincin Penanda Misi di Lantai
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.65, 0.9, 28),
+          new THREE.MeshBasicMaterial({ color: 0xffd166, side: THREE.DoubleSide })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(config.x + interactOffset.x, 0.03, config.z + interactOffset.z);
+        scene.add(ring);
+
+        vendorEntities[config.missionId] = {
+          id: config.missionId,
+          name: config.vendorName,
+          char: vendor,
+          interactPos: new THREE.Vector3(config.x + interactOffset.x, 0, config.z + interactOffset.z),
+          ring
+        };
+      }
+
+      return vendor;
+    }
+
+    // 3 Warung Utama Misi BIPA A1
+    createMarketStall({
+      missionId: 'nasgor',
+      type: 'nasgor',
+      vendorName: 'Bu Sari',
+      title: 'WARUNG NASI GORENG',
+      subtitle: 'Bu Sari • Spesial & Enak',
+      signBg: '#9b2226',
+      x: -6.5,
+      z: 4,
+      rotY: Math.PI / 2,
+      vendorShirt: 0xf77f00,
+      apronColor: 0xfff3b0
+    });
+
+    createMarketStall({
+      missionId: 'baju',
+      type: 'baju',
+      vendorName: 'Mbak Rina',
+      title: 'WARUNG BAJU & BATIK',
+      subtitle: 'Mbak Rina • Murah Meriah',
+      signBg: '#5a189a',
+      x: 6.5,
+      z: -3,
+      rotY: -Math.PI / 2,
+      vendorShirt: 0x9b5de5,
+      apronColor: 0xffffff
+    });
+
+    createMarketStall({
+      missionId: 'minuman',
+      type: 'minuman',
+      vendorName: 'Bu Tini',
+      title: 'ES JERUK PERAS SEGAR',
+      subtitle: 'Bu Tini • Manis & Dingin',
+      signBg: '#0077b6',
+      x: -6.5,
+      z: -11,
+      rotY: Math.PI / 2,
+      vendorShirt: 0x00bbf9,
+      apronColor: 0xfefae0
+    });
+
+    // Kios Pelengkap Suasana Pasar (Sayuran, Buah-buahan, Warung Rendang)
+    const sayurVendor = createMarketStall({
+      type: 'sayur',
+      title: 'KIOS SAYUR & BUAH',
+      subtitle: 'Segar Setiap Pagi',
+      signBg: '#2b9348',
+      x: 6.5,
+      z: 6,
+      rotY: -Math.PI / 2,
+      vendorShirt: 0x40916c
+    });
+
+    const rendangVendor = createMarketStall({
+      type: 'rendang',
+      title: 'WARUNG RENDANG PADANG',
+      subtitle: 'Bumbu Asli Minang',
+      signBg: '#7f4f24',
+      x: 6.5,
+      z: -12,
+      rotY: -Math.PI / 2,
+      vendorShirt: 0xbc4749
+    });
+
+    // =========================================================
+    // 7. NPC PENGUNJUNG PASAR YANG BERJALAN ALAMI
+    // =========================================================
+    const ambientNPCs = [];
+    const npcWaypoints = [
+      [new THREE.Vector3(-2.2, 0, 14), new THREE.Vector3(-2.2, 0, -14)],
+      [new THREE.Vector3(2.2, 0, -13), new THREE.Vector3(2.2, 0, 13)],
+      [new THREE.Vector3(0, 0, 8), new THREE.Vector3(3.2, 0, 6), new THREE.Vector3(0, 0, -2)]
+    ];
+
+    const npcColors = [0x3a86ff, 0x8338ec, 0xfb5607];
+    npcWaypoints.forEach((wps, idx) => {
+      const npc = createStylizedCharacter({
+        shirtColor: npcColors[idx],
+        pantsColor: 0x334155,
+        hasApron: false,
+        hasBun: idx % 2 === 0
+      });
+      npc.group.position.copy(wps[0]);
+      scene.add(npc.group);
+      ambientNPCs.push({
+        char: npc,
+        waypoints: wps,
+        targetIdx: 1,
+        speed: 1.55 + idx * 0.25
+      });
+    });
+
+    // =========================================================
+    // 8. KONTROL JOYSTICK VIRTUAL, KEYBOARD & KAMERA THIRD-PERSON
+    // =========================================================
+    const moveInput = { x: 0, z: 0 };
+    const keysPressed = {};
+
+    window.addEventListener('keydown', e => {
+      keysPressed[e.key.toLowerCase()] = true;
+      if (e.key === ' ' || e.key === 'Enter') {
+        if (!inDialog && nearbyVendorId) openDialogForVendor(nearbyVendorId);
+      }
+    });
+    window.addEventListener('keyup', e => {
+      keysPressed[e.key.toLowerCase()] = false;
+    });
+
+    // Virtual Joystick Touch/Mouse
+    const joyZone = document.getElementById('joystick-zone');
+    const joyKnob = document.getElementById('joystick-knob');
+    let joyTouchId = null;
+    const maxJoyRadius = 38;
+
+    function updateJoystick(clientX, clientY) {
+      const rect = joyZone.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      let dx = clientX - centerX;
+      let dy = clientY - centerY;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxJoyRadius) {
+        dx = (dx / dist) * maxJoyRadius;
+        dy = (dy / dist) * maxJoyRadius;
+      }
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      moveInput.x = dx / maxJoyRadius;
+      moveInput.z = dy / maxJoyRadius;
+    }
+
+    function resetJoystick() {
+      joyTouchId = null;
+      joyKnob.style.transform = 'translate(0px, 0px)';
+      moveInput.x = 0;
+      moveInput.z = 0;
+    }
+
+    joyZone.addEventListener('touchstart', e => {
+      e.preventDefault();
+      const t = e.changedTouches[0];
+      joyTouchId = t.identifier;
+      updateJoystick(t.clientX, t.clientY);
+    }, { passive: false });
+
+    joyZone.addEventListener('touchmove', e => {
+      e.preventDefault();
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === joyTouchId) {
+          updateJoystick(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
+        }
+      }
+    }, { passive: false });
+
+    joyZone.addEventListener('touchend', e => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === joyTouchId) resetJoystick();
+      }
+    });
+
+    // Camera Orbit Drag (Sentuh layar selain joystick / klik geser mouse)
+    let camYaw = 0;
+    let camPitch = 0.34;
+    let camDragId = null;
+    let lastDragX = 0;
+    let lastDragY = 0;
+
+    canvas.addEventListener('touchstart', e => {
+      if (camDragId === null && e.changedTouches.length > 0) {
+        const t = e.changedTouches[0];
+        camDragId = t.identifier;
+        lastDragX = t.clientX;
+        lastDragY = t.clientY;
+      }
+    });
+
+    canvas.addEventListener('touchmove', e => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (t.identifier === camDragId) {
+          const dx = t.clientX - lastDragX;
+          const dy = t.clientY - lastDragY;
+          camYaw -= dx * 0.0065;
+          camPitch = Math.max(0.15, Math.min(0.85, camPitch + dy * 0.005));
+          lastDragX = t.clientX;
+          lastDragY = t.clientY;
+        }
+      }
+    });
+
+    canvas.addEventListener('touchend', e => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === camDragId) camDragId = null;
+      }
+    });
+
+    let mouseDown = false;
+    canvas.addEventListener('mousedown', e => {
+      mouseDown = true;
+      lastDragX = e.clientX;
+      lastDragY = e.clientY;
+    });
+    window.addEventListener('mousemove', e => {
+      if (!mouseDown) return;
+      const dx = e.clientX - lastDragX;
+      const dy = e.clientY - lastDragY;
+      camYaw -= dx * 0.006;
+      camPitch = Math.max(0.15, Math.min(0.85, camPitch + dy * 0.005));
+      lastDragX = e.clientX;
+      lastDragY = e.clientY;
+    });
+    window.addEventListener('mouseup', () => { mouseDown = false; });
+
+    // =========================================================
+    // 9. SISTEM DIALOG & INTERAKSI PENJUAL
+    // =========================================================
+    let nearbyVendorId = null;
+    const interactBtn = document.getElementById('interact-btn');
+    const dialogPanel = document.getElementById('dialog-panel');
+
+    function setActiveSpeakerVisual(speakerName, text, active) {
+      const bubble = document.getElementById('speech-bubble-3d');
+      const wave = document.getElementById('dialog-wave');
+      const prof = VOICE_PROFILES[speakerName] || VOICE_PROFILES['Ayu'];
+
+      document.getElementById('dialog-speaker-name').textContent = speakerName;
+      document.getElementById('dialog-avatar').textContent = prof.avatar;
+      document.getElementById('dialog-avatar').style.background = prof.color;
+
+      if (active) {
+        wave.classList.add('active');
+        bubble.style.display = 'block';
+        document.getElementById('bubble-speaker-name').textContent = speakerName;
+        document.getElementById('bubble-text').textContent = text;
+      } else {
+        wave.classList.remove('active');
+        bubble.style.display = 'none';
+      }
+
+      // Tandai model 3D yang sedang menggerakkan mulut
+      playerChar.isSpeaking = (active && speakerName === 'Ayu');
+      Object.values(vendorEntities).forEach(v => {
+        v.char.isSpeaking = (active && v.name === speakerName);
+      });
+    }
+
+    function openDialogForVendor(stallId) {
+      if (inDialog || gameCompleted) return;
+      const currentChallenge = CHALLENGES[currentChallengeIdx];
+      if (!currentChallenge) return;
+
+      // Jika pemain mendekati warung yang belum gilirannya, arahkan dengan ramah
+      if (currentChallenge.stallId !== stallId) {
+        const visitedVendor = vendorEntities[stallId];
+        speakText(
+          visitedVendor.name,
+          `Halo Nak Ayu! Silakan selesaikan tantangan di ${currentChallenge.stallName} dulu ya!`
+        );
+        return;
+      }
+
+      inDialog = true;
+      interactBtn.style.display = 'none';
+      attemptsOnCurrent = 0;
+      renderChallengeStep(currentChallenge);
+    }
+
+    function renderChallengeStep(ch) {
+      dialogPanel.style.display = 'block';
+      document.getElementById('dialog-stall-label').textContent = ch.stallName;
+      document.getElementById('dialog-step-badge').textContent = `Tantangan ${currentChallengeIdx + 1}/10`;
+      document.getElementById('dialog-context').textContent = ch.context;
+
+      // Pembeli harus memilih opsi terlebih dahulu sebelum berbicara
+      const profAyu = VOICE_PROFILES['Ayu'];
+      document.getElementById('dialog-speaker-name').textContent = 'Ayu (Pilih dialogmu dulu)';
+      document.getElementById('dialog-avatar').textContent = profAyu.avatar;
+      document.getElementById('dialog-avatar').style.background = profAyu.color;
+      document.getElementById('dialog-wave').classList.remove('active');
+
+      const optionsBox = document.getElementById('dialog-options');
+      optionsBox.innerHTML = '';
+
+      // Acak urutan opsi setiap tantangan ditampilkan agar jawaban benar
+      // tidak selalu berada pada pilihan A.
+      const shuffledOptions = [...ch.options];
+      for (let i = shuffledOptions.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffledOptions[i], shuffledOptions[j]] = [shuffledOptions[j], shuffledOptions[i]];
+      }
+      const letters = ['A', 'B', 'C'];
+      shuffledOptions.forEach((opt, index) => {
+        const btn = document.createElement('button');
+        btn.className = 'option-btn';
+        btn.innerHTML = `<span class="option-letter">${letters[index]}</span><span>${opt.text}</span>`;
+        btn.addEventListener('click', () => handleOptionChosen(btn, opt, ch));
+        optionsBox.appendChild(btn);
+      });
+    }
+
+    // Efek suara singkat sesuai benar/salah, dimainkan sebelum dialog karakter.
+    function playAnswerSound(isCorrect, onDone) {
+      try {
+        initAudio();
+        const now = audioCtx.currentTime;
+        const notes = isCorrect ? [659.25, 880] : [220, 164.81];
+        notes.forEach((freq, index) => {
+          const start = now + index * 0.13;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = isCorrect ? 'sine' : 'triangle';
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.exponentialRampToValueAtTime(0.12, start + 0.025);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.16);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(start);
+          osc.stop(start + 0.18);
+        });
+      } catch (error) {
+        // Jika audio tidak tersedia, dialog tetap berjalan.
+      }
+      setTimeout(() => { if (onDone) onDone(); }, 360);
+    }
+
+    function handleOptionChosen(btnElement, optionObj, challengeObj) {
+      if (isSpeakingNow) return;
+
+      // Kunci semua tombol sementara selama efek suara & dialog berlangsung.
+      const allBtns = document.querySelectorAll('.option-btn');
+      allBtns.forEach(b => b.disabled = true);
+
+      // Efek benar/salah muncul dahulu, lalu suara Ayu, kemudian balasan penjual.
+      playAnswerSound(optionObj.correct, () => speakText('Ayu', optionObj.text, () => {
+        // 2. SETELAH PEMBELI SELESAI BERBICARA, PENJUAL MEMBERIKAN RESPONS
+        if (optionObj.correct) {
+          btnElement.classList.add('correct');
+          const earned = attemptsOnCurrent === 0 ? 10 : 6;
+          score = Math.min(100, score + earned);
+
+          speakText(challengeObj.vendorName, optionObj.reply, () => {
+            currentChallengeIdx++;
+            updateHUD();
+
+            if (currentChallengeIdx >= CHALLENGES.length) {
+              dialogPanel.style.display = 'none';
+              inDialog = false;
+              triggerVictory();
+            } else {
+              const nextCh = CHALLENGES[currentChallengeIdx];
+              if (nextCh.stallId === challengeObj.stallId) {
+                renderChallengeStep(nextCh);
+              } else {
+                // Pindah ke warung berikutnya
+                dialogPanel.style.display = 'none';
+                inDialog = false;
+              }
+            }
+          });
+        } else {
+          btnElement.classList.add('wrong');
+          attemptsOnCurrent++;
+          speakText(challengeObj.vendorName, optionObj.reply, () => {
+            // Aktifkan kembali opsi yang belum dipilih salah
+            allBtns.forEach(b => {
+              if (!b.classList.contains('wrong')) b.disabled = false;
+            });
+          });
+        }
+      }));
+    }
+
+    interactBtn.addEventListener('click', () => {
+      if (nearbyVendorId) openDialogForVendor(nearbyVendorId);
+    });
+
+    // =========================================================
+    // 10. ANIMASI KEMENANGAN & KONFETI
+    // =========================================================
+    function triggerVictory() {
+      gameCompleted = true;
+      document.getElementById('final-score').textContent = score;
+      document.getElementById('victory-screen').style.display = 'flex';
+      playVictoryMusic();
+      startConfetti();
+
+      // Arahkan kamera ke depan karakter Ayu agar terlihat melompat kegirangan & tepuk tangan
+      camYaw = Math.PI;
+      setTimeout(() => {
+        speakText('Ayu', 'Yeay! Selamat! Kamu berhasil menyelesaikan semua tantangan!');
+      }, 450);
+    }
+
+    // Konfeti 2D Overlay
+    const confCanvas = document.getElementById('confetti-canvas');
+    const confCtx = confCanvas.getContext('2d');
+    let confettiParticles = [];
+    let confettiActive = false;
+
+    function startConfetti() {
+      confCanvas.width = window.innerWidth;
+      confCanvas.height = window.innerHeight;
+      confettiActive = true;
+      confettiParticles = [];
+      const colors = ['#ffd166', '#06d6a0', '#ef476f', '#118ab2', '#ff9f1c', '#ffffff'];
+      for (let i = 0; i < 140; i++) {
+        confettiParticles.push({
+          x: Math.random() * confCanvas.width,
+          y: Math.random() * confCanvas.height - confCanvas.height,
+          w: 8 + Math.random() * 7,
+          h: 5 + Math.random() * 6,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          vy: 2.2 + Math.random() * 3.5,
+          vx: (Math.random() - 0.5) * 2.2,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.14
+        });
+      }
+    }
+
+    function updateConfetti() {
+      if (!confettiActive) return;
+      confCtx.clearRect(0, 0, confCanvas.width, confCanvas.height);
+      confettiParticles.forEach(p => {
+        p.y += p.vy;
+        p.x += p.vx;
+        p.rot += p.vrot;
+        if (p.y > confCanvas.height) {
+          p.y = -15;
+          p.x = Math.random() * confCanvas.width;
+        }
+        confCtx.save();
+        confCtx.translate(p.x, p.y);
+        confCtx.rotate(p.rot);
+        confCtx.fillStyle = p.color;
+        confCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        confCtx.restore();
+      });
+    }
+
+    // Start & Restart Buttons
+    document.getElementById('start-btn').addEventListener('click', () => {
+      initAudio();
+      document.getElementById('start-screen').style.display = 'none';
+      gameStarted = true;
+      updateHUD();
+      speakText('Ayu', 'Wah, pasar tradisionalnya ramai sekali! Ayo kita ke Warung Nasi Goreng Bu Sari.');
+    });
+
+    document.getElementById('restart-btn').addEventListener('click', () => {
+      window.speechSynthesis.cancel();
+      currentChallengeIdx = 0;
+      score = 0;
+      attemptsOnCurrent = 0;
+      inDialog = false;
+      gameCompleted = false;
+      confettiActive = false;
+      confCtx.clearRect(0, 0, confCanvas.width, confCanvas.height);
+      playerChar.group.position.set(0, 0, 12);
+      playerChar.group.rotation.y = Math.PI;
+      camYaw = 0;
+      document.getElementById('victory-screen').style.display = 'none';
+      updateHUD();
+    });
+
+    // =========================================================
+    // 11. GAME LOOP & ANIMASI 3D
+    // =========================================================
+    const clock = new THREE.Clock();
+
+    function checkCollision(nx, nz) {
+      if (nx < -10.2 || nx > 10.2 || nz < -20 || nz > 18) return true;
+      for (const c of colliders) {
+        if (nx > c.minX && nx < c.maxX && nz > c.minZ && nz < c.maxZ) return true;
+      }
+      return false;
+    }
+
+    function animateCharacter(charObj, dt, isMoving, isCelebrating) {
+      // Kedip mata alami
+      charObj.blinkTimer -= dt;
+      if (charObj.blinkTimer <= 0) {
+        charObj.leftEye.scale.y = 0.12;
+        charObj.rightEye.scale.y = 0.12;
+        if (charObj.blinkTimer <= -0.14) {
+          charObj.leftEye.scale.y = 1;
+          charObj.rightEye.scale.y = 1;
+          charObj.blinkTimer = 2.5 + Math.random() * 3;
+        }
+      }
+
+      // Animasi mulut saat berbicara
+      if (charObj.isSpeaking) {
+        const mouthOpen = 0.6 + Math.abs(Math.sin(performance.now() * 0.018)) * 2.2;
+        charObj.mouth.scale.y = mouthOpen;
+        charObj.headGroup.rotation.x = Math.sin(performance.now() * 0.01) * 0.06;
+      } else {
+        charObj.mouth.scale.y = 1;
+        charObj.headGroup.rotation.x = 0;
+      }
+
+      if (isCelebrating) {
+        // Melompat kegirangan & bertepuk tangan
+        const t = performance.now() * 0.009;
+        charObj.group.position.y = Math.abs(Math.sin(t)) * 0.85;
+        charObj.leftLeg.rotation.x = Math.sin(t) * 0.25;
+        charObj.rightLeg.rotation.x = -Math.sin(t) * 0.25;
+        // Tangan bertepuk di depan dada
+        const clap = Math.abs(Math.sin(t * 2.2)) * 0.45;
+        charObj.leftArmPivot.rotation.x = -1.35;
+        charObj.rightArmPivot.rotation.x = -1.35;
+        charObj.leftArmPivot.rotation.z = -0.35 + clap;
+        charObj.rightArmPivot.rotation.z = 0.35 - clap;
+        return;
+      }
+
+      charObj.group.position.y = 0;
+      charObj.leftArmPivot.rotation.z = 0;
+      charObj.rightArmPivot.rotation.z = 0;
+
+      if (isMoving) {
+        const walkCycle = performance.now() * 0.011;
+        charObj.leftLeg.rotation.x = Math.sin(walkCycle) * 0.65;
+        charObj.rightLeg.rotation.x = -Math.sin(walkCycle) * 0.65;
+        charObj.leftArmPivot.rotation.x = -Math.sin(walkCycle) * 0.55;
+        charObj.rightArmPivot.rotation.x = Math.sin(walkCycle) * 0.55;
+      } else {
+        charObj.leftLeg.rotation.x = 0;
+        charObj.rightLeg.rotation.x = 0;
+        if (charObj.isSpeaking) {
+          // Gerak tangan gestur ramah saat berbicara
+          const g = Math.sin(performance.now() * 0.008) * 0.35;
+          charObj.rightArmPivot.rotation.x = -0.55 + g;
+          charObj.leftArmPivot.rotation.x = -0.25 - g * 0.5;
+        } else {
+          charObj.leftArmPivot.rotation.x = 0;
+          charObj.rightArmPivot.rotation.x = 0;
+        }
+      }
+    }
+
+    function updateSpeechBubblePosition() {
+      const bubble = document.getElementById('speech-bubble-3d');
+      if (bubble.style.display === 'none') return;
+
+      let targetGroup = playerChar.group;
+      Object.values(vendorEntities).forEach(v => {
+        if (v.char.isSpeaking) targetGroup = v.char.group;
+      });
+
+      const headPos = targetGroup.position.clone();
+      headPos.y += 3.15;
+      headPos.project(camera);
+
+      const x = (headPos.x * 0.5 + 0.5) * window.innerWidth;
+      const y = (-headPos.y * 0.5 + 0.5) * window.innerHeight;
+      bubble.style.left = `${Math.max(120, Math.min(window.innerWidth - 120, x))}px`;
+      bubble.style.top = `${Math.max(95, Math.min(window.innerHeight - 160, y))}px`;
+    }
+
+    function gameLoop() {
+      requestAnimationFrame(gameLoop);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      // Input gerak gabungan Joystick + Keyboard
+      let ix = moveInput.x;
+      let iz = moveInput.z;
+      if (keysPressed['w'] || keysPressed['arrowup']) iz -= 1;
+      if (keysPressed['s'] || keysPressed['arrowdown']) iz += 1;
+      if (keysPressed['a'] || keysPressed['arrowleft']) ix -= 1;
+      if (keysPressed['d'] || keysPressed['arrowright']) ix += 1;
+
+      const mag = Math.hypot(ix, iz);
+      let isPlayerMoving = false;
+
+      if (gameStarted && !inDialog && !gameCompleted && mag > 0.08) {
+        isPlayerMoving = true;
+        ix /= Math.max(1, mag);
+        iz /= Math.max(1, mag);
+
+        // Gerak relatif terhadap sudut kamera Third-Person
+        const forward = new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw));
+        const right = new THREE.Vector3(Math.cos(camYaw), 0, -Math.sin(camYaw));
+        const moveDir = new THREE.Vector3()
+          .addScaledVector(forward, -iz)
+          .addScaledVector(right, ix)
+          .normalize();
+
+        const speed = 5.4;
+        const nextX = playerChar.group.position.x + moveDir.x * speed * dt;
+        const nextZ = playerChar.group.position.z + moveDir.z * speed * dt;
+
+        if (!checkCollision(nextX, playerChar.group.position.z)) {
+          playerChar.group.position.x = nextX;
+        }
+        if (!checkCollision(playerChar.group.position.x, nextZ)) {
+          playerChar.group.position.z = nextZ;
+        }
+
+        const targetAngle = Math.atan2(moveDir.x, moveDir.z);
+        playerChar.group.rotation.y = targetAngle;
+      }
+
+      // Animasi Karakter Utama
+      animateCharacter(playerChar, dt, isPlayerMoving, gameCompleted);
+
+      // Animasi Penjual Utama & Penjual Tambahan
+      Object.values(vendorEntities).forEach(v => {
+        animateCharacter(v.char, dt, false, false);
+        // Cincin lantai berdenyut
+        const s = 1 + Math.sin(performance.now() * 0.005) * 0.08;
+        v.ring.scale.set(s, s, 1);
+      });
+      animateCharacter(sayurVendor, dt, false, false);
+      animateCharacter(rendangVendor, dt, false, false);
+
+      // Animasi & Pergerakan NPC Pengunjung Pasar
+      ambientNPCs.forEach(npc => {
+        const target = npc.waypoints[npc.targetIdx];
+        const toTarget = new THREE.Vector3().subVectors(target, npc.char.group.position);
+        toTarget.y = 0;
+        if (toTarget.length() < 0.35) {
+          npc.targetIdx = (npc.targetIdx + 1) % npc.waypoints.length;
+        } else {
+          toTarget.normalize();
+          npc.char.group.position.addScaledVector(toTarget, npc.speed * dt);
+          npc.char.group.rotation.y = Math.atan2(toTarget.x, toTarget.z);
+        }
+        animateCharacter(npc.char, dt, true, false);
+      });
+
+      // Deteksi Kedekatan dengan 3 Warung Utama
+      nearbyVendorId = null;
+      if (gameStarted && !inDialog && !gameCompleted) {
+        let minDist = 2.7;
+        Object.values(vendorEntities).forEach(v => {
+          const dist = playerChar.group.position.distanceTo(v.interactPos);
+          if (dist < minDist) {
+            minDist = dist;
+            nearbyVendorId = v.id;
+          }
+        });
+
+        if (nearbyVendorId) {
+          const vObj = vendorEntities[nearbyVendorId];
+          interactBtn.style.display = 'block';
+          interactBtn.textContent = `💬 Bicara dengan ${vObj.name}`;
+        } else {
+          interactBtn.style.display = 'none';
+        }
+      } else {
+        interactBtn.style.display = 'none';
+      }
+
+      // Kamera Third-Person Mengikuti Karakter dari Belakang
+      const camDist = gameCompleted ? 4.4 : 6.2;
+      const targetCamPos = new THREE.Vector3(
+        playerChar.group.position.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist,
+        playerChar.group.position.y + 1.8 + Math.sin(camPitch) * camDist,
+        playerChar.group.position.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist
+      );
+      camera.position.lerp(targetCamPos, 0.14);
+      const lookTarget = playerChar.group.position.clone().add(new THREE.Vector3(0, 1.55, 0));
+      camera.lookAt(lookTarget);
+
+      updateSpeechBubblePosition();
+      updateConfetti();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      if (confettiActive) {
+        confCanvas.width = window.innerWidth;
+        confCanvas.height = window.innerHeight;
+      }
+    });
+
+    updateHUD();
+    gameLoop();
+  </script>
+</body>
+</html>
